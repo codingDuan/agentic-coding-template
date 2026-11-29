@@ -39,8 +39,9 @@ implementation to the owner, and follow the planning gate's
 3. Check each answer against current code and tests. A pass requires both a correct final answer and
    a passing test that covers the behavior.
 4. If the answer is wrong, explain actual behavior and re-ask with one variable changed in the same
-   case, so the new question tests the same mechanism. If code is wrong or coverage is absent, fix it
-   and rerun full verification.
+   case, so the new question tests the same mechanism. Apply the planning gate's
+   repeated-misconception rule when the same point misses twice. If code is wrong or coverage is
+   absent, fix it and rerun full verification.
 5. Record the owner's answer, actual behavior, covering test, result, and current commit under
    `## 个人模拟飞行`, in one round table:
 

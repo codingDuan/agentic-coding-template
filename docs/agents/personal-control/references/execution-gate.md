@@ -13,9 +13,10 @@ Add these checks to the shared `executing-plans` workflow.
 ## During implementation
 
 - In a high-risk plan, a change to a §0 decision, risk boundary, or `掌控分级` item pauses
-  implementation. Update the plan first, explain the changed item to the owner, ask it back from a
-  different angle, and append the new rows to the `确认记录` round table (trigger
-  `决策变更：<item>`) before continuing.
+  implementation. Update the plan first and explain the changed item to the owner. Ask back only
+  the `必须人理解` items whose mechanism the change touches, from a different angle, and append the
+  new rows to the `确认记录` round table (trigger `决策变更：<item>`) before continuing. A change
+  that touches no `必须人理解` item needs no re-ask; record it in `处理`.
 - In a non-high-risk plan, the same change updates §0 and gets the owner's confirmation, as the
   shared skill requires.
 - A change that makes a non-high-risk plan high-risk: update `风险等级`, then run the full
