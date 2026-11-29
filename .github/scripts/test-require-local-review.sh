@@ -29,6 +29,7 @@ expect() {
 
 expect 0 "gh pr list" "other commands pass"
 expect 2 "gh pr create --fill" "blocked without record"
+expect 0 "git push origin HEAD" "push passes while the branch has no PR"
 
 # 只管配置的仓库：仓库外和同前缀的兄弟目录放行，仓库子目录照拦。
 # 兄弟目录本身也是没有评审记录的 git 仓库，否则前缀误匹配时也会因「不是 git 仓库」放行，测不出来。
@@ -47,6 +48,11 @@ jq -n --arg d "$work" '{tool_input: {command: "gh pr create --fill"}, cwd: $d}' 
 
 (cd "$work" && bash "$mark" >/dev/null)
 expect 0 "gh pr create --fill" "passes when record matches HEAD"
+pr_list=$(git -C "$work" rev-parse --git-path agentic-pr-branches)
+[[ "$pr_list" = /* ]] || pr_list="$work/$pr_list"
+branch=$(git -C "$work" branch --show-current)
+grep -qxF "$branch" "$pr_list" || { echo "FAIL allowed gh pr create must list the branch" >&2; exit 1; }
+expect 0 "git push origin HEAD" "push to a PR branch passes when record matches HEAD"
 expect 2 "gh pr create --fill --head other" "blocks --head even when HEAD is recorded"
 expect 2 "gh pr create -H other --fill" "blocks -H even when HEAD is recorded"
 expect 2 "gh pr create -Hother --fill" "blocks attached -H form"
@@ -79,6 +85,14 @@ grep -q 'PERSONAL_CONTROL_REPO:-<REPO_PATH>' "$hook" \
 
 git -C "$work" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m two
 expect 2 "gh pr create --fill" "blocked after a new commit"
+expect 2 "git push origin HEAD" "push to a PR branch is blocked after a new commit"
+expect 2 "git commit -m x && git push" "push later in a compound command is blocked too"
+git -C "$work" checkout -q -b no-pr-yet
+expect 0 "git push -u origin HEAD" "push on a branch without a PR passes"
+git -C "$work" checkout -q "$branch"
+(cd "$work" && bash "$mark" >/dev/null)
+expect 0 "gh pr create --fill" "second allowed create"
+[[ $(grep -cxF "$branch" "$pr_list") == 1 ]] || { echo "FAIL branch must be listed once" >&2; exit 1; }
 
 # 有未提交的已跟踪改动时拒绝记录
 echo a > "$work/f" && git -C "$work" add f

@@ -16,7 +16,11 @@ Then add a compact `## 0. 决策卡` before `## 1.`. It contains:
 1. `关键决策`: 3–5 consequential choices, each with the rejected alternative and cost of being wrong.
 2. `掌控分级`: `必须人理解` for data models, money, permissions, irreversible operations,
    external contracts, and state machines; `交给验证兜底` for other items, each naming a concrete
-   executable check (test name, contract, invariant, type check, or alert).
+   executable check (test name, contract, invariant, type check, or alert). Only `必须人理解`
+   items are tested in the explain-back. When the owner must know the mechanism of a decision, list
+   that mechanism as a `必须人理解` item and name the decision ID in it (for example
+   `D1 会话唯一持有：…`). Decisions that are not listed there are for reading and review, not for
+   testing. Keep the list short: 3–5 items, merged by mechanism.
 3. `可能让你意外的地方`: behavior changes, semantic drift, deferred scope, or constraints that
    forced the design.
 4. `确认记录`: initially empty. A non-high-risk plan writes `不适用：<理由>`.
@@ -58,7 +62,7 @@ Before implementing a high-risk plan:
 
 1. Point the owner to §0 and to the `关联章节` of each decision and `必须人理解` item.
    Offer Plannotator if available; chat is sufficient otherwise.
-2. Ask about each decision and `必须人理解` item with a concrete question (see
+2. Ask about each `必须人理解` item, and only those items, with a concrete question (see
    [Concrete questions](#concrete-questions)). The owner must be able to answer what was chosen,
    why, and what breaks if it is wrong, but the question asks for a prediction about one case. Do not
    quote the answer in the question.
@@ -105,8 +109,19 @@ tests, and the record's `实际行为` may cite code.
 To re-ask, change one variable in the same case, such as an expired subscription, a repeated
 callback, or an old client without the new field. That way the new answer tests the same mechanism.
 
+When one item misses (❌ or ⚠️) on the same misconception in two consecutive rounds, change how it
+is explained before the next re-ask. Name the misconception in one sentence, then point to the
+concrete place where the behavior is decided or seen: a code location (`file:line`) or the page
+element the user looks at. Then re-ask with another changed variable. The explanation may cite code;
+the question itself stays at the logic level.
+
 Ask at most three numbered questions in one message. The simulated flight's four-step data-flow
-trace counts as one question. In the record's `题` column, start with the format tag from
+trace counts as one question. When the first-time questions need more than one message, say the
+total count in the first message (for example 「共 4 题，本条 3 题」). Later messages that continue
+the first-time questions are batches of round 1, not round 2. Call them 「第 N 批」 and record them
+with `轮次` 1. Only a re-ask after ❌, ⚠️, or `不计` starts round 2.
+
+In the record's `题` column, start with the format tag from
 [Question formats](#question-formats), then write a short form of the case, such as
 `[简答] D2 线索 L-88 成交后看板显示`.
 
@@ -125,7 +140,7 @@ one outcome the user sees, one component, or one rule, so the owner does not typ
 
 | 标签 | Format | Use it for | Requirements | Grading |
 |---|---|---|---|---|
-| `[简答]` | Short-answer prediction | The first explain-back round of each decision and `必须人理解` item; simulated-flight data flow and fault-question row values | Each part asks for one predicted state, user-visible outcome, component, or rule | ✅ / ⚠️ / ❌ |
+| `[简答]` | Short-answer prediction | The first explain-back round of each `必须人理解` item; simulated-flight data flow and fault-question row values | Each part asks for one predicted state, user-visible outcome, component, or rule | ✅ / ⚠️ / ❌ |
 | `[单选]` | Single choice plus a one-line reason | The rejected-alternative test, a path traced through a diagram, and the stopper of a simulated-flight fault question | 3–5 options. One option is `以上都不对` or `图上没有这条路径`. Distractors are outputs of the rejected alternative or nearby branches and states | Right option with a wrong reason is ⚠️ |
 | `[判断]` | True/false plus a reason or a correction | A re-ask that changes one variable, and whether a state transition is legal | For "true", name the rule, guard, or transition that makes it true. For "false", give the correct state or path | Wrong judgment is ❌; right judgment with a wrong, missing, or generic reason or correction is ⚠️; right judgment with a concrete reason or correction is ✅ |
 | `[多选]` | Select all that apply | Which events leave a state, and which rows exist at a failure moment | The exact set. The options include `都没有` | Any missing or extra option is ❌ |
@@ -187,6 +202,7 @@ Do not write the record as prose or bullets.
 - `处理` names the explanation given, the changed plan section, or `—`.
 - End each trigger with a `结论` line that states the number of rounds to pass.
 
-Implementation of a high-risk plan starts only after the current §0 is explained correctly. If a
+Implementation of a high-risk plan starts only after every current `必须人理解` item passes. If a
 consequential decision changes later, the previous answer does not cover it: update the plan and
-repeat this gate only for the changed items.
+repeat this gate only for the `必须人理解` items whose mechanism the change touches. A changed
+decision that touches no `必须人理解` item needs no re-ask; record the change in `处理`.

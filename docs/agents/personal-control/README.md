@@ -10,9 +10,9 @@
 
 | 阶段 | 共享 skill | 个人 gate | 追加了什么 |
 |---|---|---|---|
-| 计划 | `writing-plans` | [`planning-gate`](references/planning-gate.md) | 主文档加 `风险等级` 和 §0 决策卡（关键决策、掌控分级、可能让你意外的地方、确认记录），§13 前加 `## 个人模拟飞行` 占位；高风险计划实施前讲回，按具体问法出题、按轮次表记录 |
-| 实施 | `executing-plans` | [`execution-gate`](references/execution-gate.md) | 开工前检查讲回记录；关键决策变更时暂停，只对变更项重新讲回；逐项核对「交给验证兜底」的检查确实存在并跑绿 |
-| PR | `pr-ready` | [`pr-ready-gate`](references/pr-ready-gate.md) | 高风险计划先做模拟飞行（数据流 + 注入故障，答对且有测试覆盖才算过）；然后每个 PR 跑本地评审循环直到没有 🔴，用脚本记下 HEAD，hook 拦住不匹配的 `gh pr create` |
+| 计划 | `writing-plans` | [`planning-gate`](references/planning-gate.md) | 主文档加 `风险等级` 和 §0 决策卡（关键决策、掌控分级、可能让你意外的地方、确认记录），§13 前加 `## 个人模拟飞行` 占位；高风险计划实施前讲回（只考「必须人理解」），按具体问法出题、按轮次表记录 |
+| 实施 | `executing-plans` | [`execution-gate`](references/execution-gate.md) | 开工前检查讲回记录；关键决策变更时暂停，只对变更涉及的「必须人理解」项重新讲回；逐项核对「交给验证兜底」的检查确实存在并跑绿 |
+| PR | `pr-ready` | [`pr-ready-gate`](references/pr-ready-gate.md) | 每个 PR 先跑本地评审循环直到没有 🔴；高风险计划再做模拟飞行（数据流 + 注入故障，答对且有测试覆盖才算过）；飞行带来的新提交做一轮增量评审，用脚本记下 HEAD。hook 拦住不匹配的 `gh pr create`，以及已有 PR 的分支上不匹配的 `git push` |
 
 「高风险」只按仓库的 [`docs/agents/high-risk.md`](../high-risk.md) 判定，本包不另写清单。讲回和模拟飞行
 只对高风险计划做；非高风险计划在 `确认记录` 和 `## 个人模拟飞行` 里写 `不适用：<理由>`。§0 决策卡和
@@ -67,6 +67,12 @@
                "command": "bash ~/.agents/skills/<you>-personal-control/hooks/require-local-review.sh",
                "if": "Bash(gh pr create*)",
                "timeout": 10
+             },
+             {
+               "type": "command",
+               "command": "bash ~/.agents/skills/<you>-personal-control/hooks/require-local-review.sh",
+               "if": "Bash(git push*)",
+               "timeout": 10
              }
            ]
          }
@@ -79,6 +85,10 @@
    `<REPO_PATH>` 时，任何目录下的 `gh pr create` 都会被拦，并提示去配置。也可以不改脚本，
    改为设置环境变量 `PERSONAL_CONTROL_REPO=<REPO_PATH>`。
 
+   两条是同一个脚本：第一条拦 `gh pr create`，放行时把当前分支记进 git 目录里的
+   `agentic-pr-branches`；第二条在已记录的分支上拦未评审的 `git push`。在装 hook 之前就已经有
+   PR 的分支，要手动把分支名追加进去：`echo <branch> >> "$(git rev-parse --git-path agentic-pr-branches)"`。
+
 5. 新开一个会话，变更才会生效。
 
 ## 维护
@@ -86,3 +96,11 @@
 - 建议把个人目录 `git init`，每个可用版本打一个 tag，方便回退和对比。
 - 仓库版本的变更会写在这里。要同步时，拿副本和仓库版 diff，手工合并；注意别覆盖你替换过的占位符。
 - `.github/scripts/test-require-local-review.sh` 用仓库版本测试 hook 和记录脚本，由 `make test-workflow` 运行。
+
+## 变更记录
+
+| 日期 | 变化 |
+|---|---|
+| 2026-11-28 | 讲回只考「必须人理解」：需要懂机制的决策写进该项并标决策号，其余决策只供阅读评审；首次出题分多条消息时先报总题数，后续消息记为第 N 批、轮次仍为 1；开工门槛与决策变更后的重考都按「必须人理解」 |
+| 2026-11-28 | 同一项因同一误区连续两轮未过（讲回或模拟飞行）：先点明误区，并指到决定该行为的代码位置或用户看到的页面元素，再换变量重问 |
+| 2026-11-28 | 顺序改为「本地评审 → 模拟飞行 → 增量评审 → 建 PR」：评审改代码/文档的概率远高于飞行，重评花 agent 时间、重飞花 owner 时间；PR 建好后每次推送都要 HEAD 的评审记录，hook 新增 `git push` 拦截（git 目录里的 `agentic-pr-branches` 清单），文档或飞行记录提交不豁免 |
