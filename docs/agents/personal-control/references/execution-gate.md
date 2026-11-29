@@ -32,6 +32,7 @@ high-risk plan, the reclassified item is explained back (trigger `决策变更�
 
 ## Before PR preparation
 
-Continue with the PR-ready gate: the simulated flight for a high-risk plan, then the local review
-loop for every PR. Any code or test changed because of those gates sends the work back through full
+Continue with the PR-ready gate in its stated order: the local review loop for every PR, then the
+simulated flight for a high-risk plan, then an incremental review of the commits since the last
+passing round. Any code or test changed because of those gates sends the work back through full
 verification and plan sync.

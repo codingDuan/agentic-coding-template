@@ -1,14 +1,57 @@
 # Personal PR-ready gate
 
 Run these after implementation and verification, before `gh pr create` or handing off the PR,
-**in this order**: simulated flight first, local review loop last. The review must cover every
-commit, including the plan commit that records the flight. The final review record never needs a
-commit, so the loop terminates.
+**in this order**:
+
+1. **Local review loop** until one round reports no 🔴 for HEAD (section 1).
+2. **Simulated flight** for a high-risk plan (section 2). Its record in the plan is a commit.
+3. **Incremental review** of the commits since the last passing round: the flight record and any
+   fix the flight caused (section 3). This is usually one short round.
+4. **Create the PR.**
+
+Review comes first because review findings change code and documents far more often than the
+flight does, and a repeated review costs agent time while a repeated flight costs the owner's time.
+A flight exercise is rerun only when a later change alters the behavior it covers. The final review
+record never needs a commit, so the loop terminates.
 
 PRs created by CI workflows (for example the `pr-lessons` rolling `lessons/pending` PR) are exempt:
 a human reviews them at merge.
 
-## 1. Simulated flight (high-risk plans)
+## 1. Local review loop (every PR)
+
+1. Run the repository `code-review-request` skill against `origin/main...HEAD`, then handle the
+   report with `code-review-response`.
+2. If any finding is blocking (🔴), fix it, rerun the affected verification, and record that round
+   (round number, reviewed commit, findings, treatment) in the plan's `### 本地评审记录` subsection,
+   placed immediately before `## 个人模拟飞行` (when a plan applies), **in the same commit as the
+   fix**. If the fix
+   changes behavior covered by a completed flight exercise, re-fly that exercise against the fix commit
+   (trigger `评审后复飞`) and commit the updated `## 个人模拟飞行` record separately: a record cannot
+   name the commit that contains it. Then start a new round. Repeat until one round reports no 🔴
+   for the current HEAD.
+3. The final round (no 🔴) is recorded **only in the PR description**, never in a tracked file:
+   committing it would change HEAD and invalidate the record. The PR description lists every round:
+   round number, reviewed commit, findings, and the treatment of each. An unfixed non-blocking
+   finding needs a reason. For a high-risk plan, the PR's 验证结果 also gives the simulated-flight
+   conclusion and its verified commit.
+4. When the round for the current HEAD has no 🔴, run this skill's
+   `scripts/mark-review-passed.sh` from the repository worktree. It records HEAD as reviewed. Never
+   run it before the review finishes or while a 🔴 remains.
+5. Only then continue with the simulated flight (high-risk plans), the incremental review, and
+   creating the PR, from the branch's own worktree and without `--head`. Any later commit
+   invalidates the record: changes after review need an incremental round before creating the PR
+   or pushing to it.
+
+Claude Code enforces step 5 with this skill's `hooks/require-local-review.sh`, registered as a
+user-level `PreToolUse` hook (see the package README). It applies only inside `<REPO_PATH>`, blocks
+`gh pr create` unless the record matches the HEAD of the session's working directory, blocks
+`--head` / `-H`, and blocks when `jq` is missing. When it allows a `gh pr create`, it appends the
+current branch to `agentic-pr-branches` in the git directory, and it then blocks `git push` on a
+listed branch unless the record matches HEAD. A PR created outside the hook (on the web, or before
+the hook was installed) needs its branch appended to that list by hand. Codex has no hook; follow
+the steps manually.
+
+## 2. Simulated flight (high-risk plans)
 
 For a plan classified high-risk against `docs/agents/high-risk.md`, run the simulated flight below,
 record it under `## 个人模拟飞行`, and commit the record. Non-high-risk plans record
@@ -62,38 +105,16 @@ implementation to the owner, and follow the planning gate's
 
 Do not create or hand off the PR until the data-flow exercise and injected faults pass. Code or
 tests changed because of the flight go back through full verification and plan sync before the
-review loop.
+incremental review.
 
 If the owner chooses to carry an unmastered or untested risk, only the owner may write the explicit
 sign-off in `## 个人模拟飞行`; reproduce that sign-off verbatim under the PR description's
 `残余风险`. Never draft or suggest sign-off wording on the owner's behalf.
 
-## 2. Local review loop (every PR)
+## 3. Incremental review (after the flight, and before every push to an open PR)
 
-1. Run the repository `code-review-request` skill against `origin/main...HEAD`, then handle the
-   report with `code-review-response`.
-2. If any finding is blocking (🔴), fix it, rerun the affected verification, and record that round
-   (round number, reviewed commit, findings, treatment) in the plan's `### 本地评审记录` subsection,
-   placed immediately before `## 个人模拟飞行` (when a plan applies), **in the same commit as the
-   fix**. If the fix
-   changes behavior covered by a flight exercise, re-fly that exercise against the fix commit
-   (trigger `评审后复飞`) and commit the updated `## 个人模拟飞行` record separately: a record cannot
-   name the commit that contains it. Then start a new round. Repeat until one round reports no 🔴
-   for the current HEAD.
-3. The final round (no 🔴) is recorded **only in the PR description**, never in a tracked file:
-   committing it would change HEAD and invalidate the record. The PR description lists every round:
-   round number, reviewed commit, findings, and the treatment of each. An unfixed non-blocking
-   finding needs a reason. For a high-risk plan, the PR's 验证结果 also gives the simulated-flight
-   conclusion and its verified commit.
-4. When the round for the current HEAD has no 🔴, run this skill's
-   `scripts/mark-review-passed.sh` from the repository worktree. It records HEAD as reviewed. Never
-   run it before the review finishes or while a 🔴 remains.
-5. Only then create the PR, from the branch's own worktree and without `--head`. Any later commit
-   invalidates the record: changes after review need a new round before creating or updating the
-   PR.
-
-Claude Code enforces step 5 with this skill's `hooks/require-local-review.sh`, registered as a
-user-level `PreToolUse` hook (see the package README). It applies only inside `<REPO_PATH>`, blocks
-`gh pr create` unless the record matches the HEAD of the session's working directory, blocks
-`--head` / `-H`, and blocks when `jq` is missing. It does not gate `git push` to an already open PR;
-updating a PR relies on step 5 being followed. Codex has no hook; follow the steps manually.
+Review only the commits since the last passing round, with the same steps 1–4 of section 1: a
+reviewer against `<last passing commit>..HEAD`, fixes and new rounds until no 🔴, records in the
+PR description, then `scripts/mark-review-passed.sh`. Commits that change only documents or the
+flight record get no exemption; their round is cheap. After the PR exists, every push needs this
+record for HEAD.
